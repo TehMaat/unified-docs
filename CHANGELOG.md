@@ -4,6 +4,16 @@ Every version of the shared standard, newest first. Versions follow [semver](htt
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-30
+
+### New
+- **README and docs** (#4): shared layout in `readme.md`. The README opens with the language link, a banner, the badges, the Full Vibe Coded note and the main screenshot, then fixed sections; docs are the same pages in `docs/en/` and `docs/it/`; logo, banner, screenshots and diagrams live in `docs/img/`.
+- `immagini.mjs` draws the README banner (English and Italian) and the link preview from `.github/progetto.json`, with the same template for every project.
+- `lingue.py` checks that README and docs exist in both languages; the shared check runs it on every pull request. Projects with a single language are skipped until they are translated.
+
+### Fixed
+- Workflows use `actions/checkout@v5` and `actions/github-script@v8`, which run on Node 24.
+
 ## [1.0.0] - 2026-11-30
 
 ### New

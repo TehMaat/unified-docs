@@ -18,7 +18,7 @@
 - In cima a ogni pagina c'è il link all'altra lingua.
 - Le pagine hanno lo stesso nome nelle due cartelle (`docs/en/installation.md` e `docs/it/installation.md`), così i link si traducono cambiando solo la cartella.
 
-La struttura comune di README e docs (sezioni, logo, badge, avvisi, screenshot) si decide in `TehMaat/unified-docs#4`.
+La struttura comune di README e docs (banner, badge, avvisi, sezioni, immagini) è in [readme.md](readme.md). `python3 .github/standard/lingue.py` controlla che ci siano tutte e due le lingue.
 
 ## Interfaccia
 

@@ -25,6 +25,7 @@ def load(name, path):
 
 standard = load("standard", HERE / "standard.py")
 bump = load("bump", HERE.parent / "file/.github/standard/bump.py")
+lingue = load("lingue", HERE.parent / "file/.github/standard/lingue.py")
 
 
 class StandardTest(unittest.TestCase):
@@ -133,6 +134,43 @@ class BumpTest(unittest.TestCase):
         finally:
             os.chdir(cwd)
         self.assertEqual(out.getvalue(), "### Fixed\n- Bug (#2)\n")
+
+
+class LingueTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, name, text="x"):
+        path = self.repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def test_una_lingua_sola_si_salta(self):
+        self.write("README.md")
+        self.write("docs/installazione.md")
+        self.assertIsNone(lingue.check(self.repo))
+
+    def test_due_lingue_allineate(self):
+        self.write("README.md", "[Italiano](README.it.md)")
+        self.write("README.it.md", "[English](README.md)")
+        for lang in ("en", "it"):
+            self.write(f"docs/{lang}/README.md")
+            self.write(f"docs/{lang}/usage.md")
+        self.assertEqual(lingue.check(self.repo), [])
+
+    def test_pagine_e_link_mancanti(self):
+        self.write("README.md", "niente link")
+        self.write("README.it.md", "[English](README.md)")
+        self.write("docs/en/usage.md")
+        self.write("docs/it/uso.md")
+        errors = lingue.check(self.repo)
+        self.assertIn("README.md non ha il link a README.it.md", errors)
+        self.assertIn("docs/en/usage.md non ha la versione in docs/it/", errors)
+        self.assertIn("docs/it/uso.md non ha la versione in docs/en/", errors)
 
 
 if __name__ == "__main__":

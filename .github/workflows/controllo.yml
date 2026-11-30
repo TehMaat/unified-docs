@@ -12,7 +12,7 @@ jobs:
   controllo:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - id: versione
         run: |
           if [ ! -f .github/standard/VERSION ]; then
@@ -20,9 +20,12 @@ jobs:
             exit 1
           fi
           echo "tag=v$(cat .github/standard/VERSION)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           repository: TehMaat/unified-docs
           ref: ${{ steps.versione.outputs.tag }}
           path: _standard
       - run: python3 _standard/strumenti/standard.py controlla .
+      - name: README e docs in due lingue
+        # Dalla v1.1.0: i repo ancora su una versione precedente non hanno lingue.py.
+        run: if [ -f .github/standard/lingue.py ]; then python3 .github/standard/lingue.py; fi

@@ -13,7 +13,7 @@ jobs:
   aggiorna:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - id: versioni
         env:
           GH_TOKEN: ${{ github.token }}
@@ -35,7 +35,7 @@ jobs:
             echo "serve=si" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.versioni.outputs.serve == 'si'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: TehMaat/unified-docs
           ref: v${{ steps.versioni.outputs.ultima }}
