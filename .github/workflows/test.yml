@@ -1,0 +1,30 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test degli strumenti
+        run: python3 -m unittest discover -s strumenti -v
+      - name: unified-docs segue lo standard
+        run: python3 strumenti/standard.py controlla .
+      - name: Versione e CHANGELOG allineati
+        run: python3 .github/standard/bump.py controlla
+      - name: La versione cambia se cambia lo standard
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch -q --depth=1 origin "${{ github.base_ref }}"
+          cambiati="$(git diff --name-only FETCH_HEAD -- file blocco-claude.md strumenti .github/workflows/controllo.yml .github/workflows/aggiorna.yml .github/workflows/etichette.yml .github/workflows/pulizia-branch.yml)"
+          if [ -n "$cambiati" ] && [ "$(git show FETCH_HEAD:VERSION 2>/dev/null)" = "$(cat VERSION)" ]; then
+            echo "::error::Lo standard cambia ma VERSION no: python3 .github/standard/bump.py patch|minor"
+            exit 1
+          fi

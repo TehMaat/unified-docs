@@ -1,0 +1,77 @@
+# Se è uscita una versione nuova dello standard, apre una PR che la porta nel repo.
+# Le PR aperte con il token del workflow non fanno partire la CI: chiudi e riapri la PR.
+name: Aggiornamento dello standard
+
+on:
+  workflow_call:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  aggiorna:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: versioni
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          attuale="$(cat .github/standard/VERSION 2>/dev/null || echo nessuna)"
+          ultima="$(gh api repos/TehMaat/unified-docs/releases/latest --jq .tag_name)"
+          ultima="${ultima#v}"
+          echo "attuale=$attuale" >> "$GITHUB_OUTPUT"
+          echo "ultima=$ultima" >> "$GITHUB_OUTPUT"
+          branch="standard/v$ultima"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          if [ "$attuale" = "$ultima" ]; then
+            echo "Lo standard è già alla v$ultima." >> "$GITHUB_STEP_SUMMARY"
+            echo "serve=no" >> "$GITHUB_OUTPUT"
+          elif git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            echo "Il branch $branch esiste già: la PR è aperta." >> "$GITHUB_STEP_SUMMARY"
+            echo "serve=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "serve=si" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.versioni.outputs.serve == 'si'
+        uses: actions/checkout@v4
+        with:
+          repository: TehMaat/unified-docs
+          ref: v${{ steps.versioni.outputs.ultima }}
+          path: _standard
+      - if: steps.versioni.outputs.serve == 'si'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ATTUALE: ${{ steps.versioni.outputs.attuale }}
+          ULTIMA: ${{ steps.versioni.outputs.ultima }}
+          BRANCH: ${{ steps.versioni.outputs.branch }}
+        run: |
+          python3 _standard/strumenti/standard.py applica .
+          git add -A -- . ':!_standard'
+          if git diff --cached --quiet; then
+            echo "Nessun file cambia con la v$ULTIMA." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if git diff --cached --name-only | grep -q '^\.github/workflows/'; then
+            echo "::error::La v$ULTIMA cambia i workflow: il token del workflow non può farlo. Aggiorna a mano con python3 <unified-docs>/strumenti/standard.py applica ."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git commit -q -m "Standard comune v$ULTIMA"
+          git push -q origin "$BRANCH"
+          note="$(cd _standard && python3 .github/standard/bump.py note "$ULTIMA" 2>/dev/null || true)"
+          base="$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)"
+          {
+            echo "Porta lo standard comune da v$ATTUALE a v$ULTIMA ([TehMaat/unified-docs](https://github.com/TehMaat/unified-docs/releases/tag/v$ULTIMA))."
+            echo
+            echo "La CI non parte da sola sulle PR aperte da un workflow: per avviarla, chiudi e riapri questa PR."
+            echo
+            echo "## Cosa cambia nello standard"
+            echo
+            echo "$note"
+          } > corpo.md
+          gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="Standard comune v$ULTIMA" -f head="$BRANCH" \
+            -f base="$base" -F body=@corpo.md --jq .html_url >> "$GITHUB_STEP_SUMMARY"

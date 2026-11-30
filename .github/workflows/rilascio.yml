@@ -1,0 +1,35 @@
+# Al merge su main: se VERSION è nuova crea il tag vX.Y.Z e la release con le note del
+# CHANGELOG, poi sposta il tag della serie (v1) che gli altri repo usano nei workflow.
+name: Rilascio
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  rilascio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          versione="$(cat VERSION)"
+          tag="v$versione"
+          serie="v${versione%%.*}"
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" >/dev/null 2>&1; then
+            echo "La release $tag esiste già." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 .github/standard/bump.py note "$versione" > note.md
+          gh api "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" \
+            -f name="$tag" -F body=@note.md -F make_latest=true --jq .html_url >> "$GITHUB_STEP_SUMMARY"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$serie" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$serie" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$serie" -f sha="$GITHUB_SHA" >/dev/null
+          fi
+          echo "Il tag $serie ora punta a $tag." >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,28 @@
+# Controlla che il repo che lo richiama segua la versione dello standard indicata
+# in .github/standard/VERSION: blocco di CLAUDE.md e file comuni identici.
+name: Controllo dello standard
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  controllo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: versione
+        run: |
+          if [ ! -f .github/standard/VERSION ]; then
+            echo "::error::Manca .github/standard/VERSION: il repo non ha ancora adottato lo standard."
+            exit 1
+          fi
+          echo "tag=v$(cat .github/standard/VERSION)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: TehMaat/unified-docs
+          ref: ${{ steps.versione.outputs.tag }}
+          path: _standard
+      - run: python3 _standard/strumenti/standard.py controlla .
