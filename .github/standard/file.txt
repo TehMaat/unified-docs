@@ -8,8 +8,11 @@
 .github/standard/bump.py
 .github/standard/dati.md
 .github/standard/etichette.json
+.github/standard/immagini.mjs
 .github/standard/lingue.md
+.github/standard/lingue.py
 .github/standard/processo.md
+.github/standard/readme.md
 .github/standard/versioni.md
 LICENSE
 SECURITY.md

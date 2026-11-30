@@ -10,6 +10,7 @@ Questa cartella arriva da [`TehMaat/unified-docs`](https://github.com/TehMaat/un
 | [versioni.md](versioni.md) | versione, CHANGELOG, rilascio, immagini Docker, Dependabot |
 | [lingue.md](lingue.md) | README, docs e interfaccia in due lingue |
 | [dati.md](dati.md) | dati inventati in esempi, test, docs e screenshot |
+| [readme.md](readme.md) | README, docs, logo, banner, screenshot, diagrammi |
 
 Altri file:
 
@@ -17,6 +18,8 @@ Altri file:
 - `file.txt`: l'elenco dei file comuni. Si cambiano solo in `unified-docs`.
 - `bump.py`: alza la versione e controlla che `VERSION`, `package.json` e CHANGELOG siano allineati.
 - `etichette.json`: le etichette comuni, sincronizzate dal workflow «Standard».
+- `lingue.py`: controlla che README e docs ci siano in inglese e in italiano.
+- `immagini.mjs`: genera banner e anteprima del link da `.github/progetto.json`.
 
 ## Impostazioni del repo
 
@@ -31,7 +34,7 @@ Non stanno nei file: si attivano una volta, quando il repo adotta lo standard (C
 
 `.github/workflows/standard.yml` richiama i workflow di `unified-docs`:
 
-- **controllo**, su ogni PR e su `main`: fallisce se il blocco di `CLAUDE.md` o un file comune è diverso dalla versione dello standard indicata in `VERSION`;
+- **controllo**, su ogni PR e su `main`: fallisce se il blocco di `CLAUDE.md` o un file comune è diverso dalla versione dello standard indicata in `VERSION`, o se README e docs non ci sono in tutte e due le lingue;
 - **aggiorna**, ogni lunedì o a mano: se c'è una versione nuova apre la PR `standard/vX.Y.Z`. La CI non parte da sola sulle PR aperte da un workflow: per avviarla, chiudi e riapri la PR;
 - **etichette**, a ogni push su `main`: crea e aggiorna le etichette comuni senza toccare le altre;
 - **pulizia dei branch**: al merge di una PR e ogni lunedì. Lanciato a mano parte in prova e scrive solo cosa cancellerebbe.
