@@ -39,7 +39,7 @@ Ogni repo che segue lo standard ha:
 3. Aggiungi `VERSION` e un `CHANGELOG.md` con `## [Unreleased]`. Controlla con `python3 .github/standard/bump.py controlla`.
 4. Scrivi `.github/dependabot.yml` per gli ecosistemi del progetto (regole in `versioni.md`).
 5. Togli i doppioni: il vecchio workflow di pulizia dei branch, i vecchi modelli e le vecchie etichette di stato, dopo aver spostato le issue su quelle nuove.
-6. Attiva le impostazioni del repo elencate in `.github/standard/README.md`.
+6. Nella PR elenca le impostazioni del repo di `.github/standard/README.md`: le attiva il maintainer a mano.
 
 ## Cambiare lo standard
 

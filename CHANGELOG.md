@@ -4,6 +4,11 @@ Every version of the shared standard, newest first. Versions follow [semver](htt
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-11-30
+
+### Fixed
+- The repository settings (Actions opening pull requests, private vulnerability reporting, Dependabot alerts and security updates, social preview, rules on `main`) are turned on by hand by the maintainer: Claude sessions cannot change them, so the adoption pull request lists them (#8).
+
 ## [1.1.0] - 2026-11-30
 
 ### New
