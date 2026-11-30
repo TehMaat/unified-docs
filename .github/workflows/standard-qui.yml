@@ -1,0 +1,36 @@
+# In unified-docs i workflow dello standard si richiamano dalla copia locale.
+# Il controllo lo fa il workflow Test; l'aggiornamento qui non serve.
+name: Standard
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [closed]
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      prova:
+        description: "Pulizia dei branch: solo prova, elenca cosa cancellerebbe"
+        type: boolean
+        default: true
+
+permissions: {}
+
+jobs:
+  etichette:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/etichette.yml
+    permissions:
+      contents: read
+      issues: write
+
+  pulizia-branch:
+    if: github.event_name != 'push'
+    uses: ./.github/workflows/pulizia-branch.yml
+    with:
+      prova: ${{ github.event_name == 'workflow_dispatch' && inputs.prova }}
+    permissions:
+      contents: write
+      pull-requests: read

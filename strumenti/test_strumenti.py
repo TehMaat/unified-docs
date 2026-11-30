@@ -1,0 +1,139 @@
+"""Test di standard.py e bump.py: python3 -m unittest discover -s strumenti"""
+
+import contextlib
+import datetime
+import importlib.util
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve().parent
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+standard = load("standard", HERE / "standard.py")
+bump = load("bump", HERE.parent / "file/.github/standard/bump.py")
+
+
+class StandardTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_applica_e_controlla(self):
+        (self.repo / "CLAUDE.md").write_text("# Progetto\n\nRegole locali.\n", encoding="utf-8")
+        self.assertTrue(standard.check(self.repo))
+        standard.apply(self.repo)
+        self.assertEqual(standard.check(self.repo), [])
+        claude = (self.repo / "CLAUDE.md").read_text(encoding="utf-8")
+        self.assertTrue(claude.startswith("# Progetto\n\n<!-- standard:inizio"))
+        self.assertIn("Regole locali.", claude)
+        self.assertTrue((self.repo / ".github/workflows/standard.yml").is_file())
+        self.assertEqual(standard.apply(self.repo), [])
+
+    def test_crea_claude_se_manca(self):
+        standard.apply(self.repo)
+        claude = (self.repo / "CLAUDE.md").read_text(encoding="utf-8")
+        self.assertIn("## Eccezioni allo standard", claude)
+        self.assertEqual(standard.check(self.repo), [])
+
+    def test_modifiche_locali_si_vedono(self):
+        standard.apply(self.repo)
+        (self.repo / "SECURITY.md").write_text("altro\n", encoding="utf-8")
+        claude = self.repo / "CLAUDE.md"
+        claude.write_text(claude.read_text(encoding="utf-8").replace("Lingua", "Lingue"), encoding="utf-8")
+        errors = standard.check(self.repo)
+        self.assertIn("SECURITY.md è diverso dallo standard", errors)
+        self.assertIn("il blocco comune di CLAUDE.md è diverso dallo standard", errors)
+
+    def test_la_parte_locale_si_puo_cambiare(self):
+        standard.apply(self.repo)
+        claude = self.repo / "CLAUDE.md"
+        claude.write_text(claude.read_text(encoding="utf-8") + "\nAltra regola.\n", encoding="utf-8")
+        self.assertEqual(standard.check(self.repo), [])
+
+    def test_un_file_tolto_dallo_standard_si_cancella(self):
+        standard.apply(self.repo)
+        manifest = self.repo / standard.MANIFEST
+        manifest.write_text(manifest.read_text(encoding="utf-8") + "vecchio.txt\n", encoding="utf-8")
+        (self.repo / "vecchio.txt").write_text("x", encoding="utf-8")
+        self.assertIn("rimosso vecchio.txt", standard.apply(self.repo))
+        self.assertFalse((self.repo / "vecchio.txt").exists())
+
+
+class BumpTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self.tmp.name)
+        (self.repo / "VERSION").write_text("0.4.1\n", encoding="utf-8")
+        (self.repo / "CHANGELOG.md").write_text(
+            "# Changelog\n\n## [Unreleased]\n\n### New\n- Thing (#3)\n\n## [0.4.1] - 2026-01-02\n\n### Fixed\n- Bug (#2)\n",
+            encoding="utf-8",
+        )
+        web = self.repo / "web"
+        web.mkdir()
+        (web / "package.json").write_text('{\n  "name": "web",\n  "version": "0.4.1",\n  "dependencies": {"x": "1.0.0"}\n}\n', encoding="utf-8")
+        lock = {"name": "web", "version": "0.4.1", "lockfileVersion": 3, "packages": {"": {"name": "web", "version": "0.4.1"}, "node_modules/x": {"version": "0.4.1"}}}
+        (web / "package-lock.json").write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8")
+        (web / "node_modules").mkdir()
+        (web / "node_modules/package.json").write_text('{"version": "9.9.9"}', encoding="utf-8")
+        subprocess.run(["git", "init", "-q"], cwd=self.repo, check=True)
+        subprocess.run(["git", "add", "VERSION", "CHANGELOG.md", "web/package.json", "web/package-lock.json"], cwd=self.repo, check=True)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_minor(self):
+        self.assertEqual(bump.check(self.repo), [])
+        new = bump.bump(self.repo, "minor", datetime.date(2026, 3, 4))
+        self.assertEqual(new, "0.5.0")
+        self.assertEqual((self.repo / "VERSION").read_text(encoding="utf-8"), "0.5.0\n")
+        changelog = (self.repo / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertIn("## [Unreleased]\n\n## [0.5.0] - 2026-03-04\n\n### New\n- Thing (#3)", changelog)
+        self.assertEqual(bump.notes(changelog, "0.5.0"), "### New\n- Thing (#3)")
+        lock = json.loads((self.repo / "web/package-lock.json").read_text(encoding="utf-8"))
+        self.assertEqual((lock["version"], lock["packages"][""]["version"]), ("0.5.0", "0.5.0"))
+        self.assertEqual(lock["packages"]["node_modules/x"]["version"], "0.4.1")
+        self.assertIn('"dependencies": {"x": "1.0.0"}', (self.repo / "web/package.json").read_text(encoding="utf-8"))
+        self.assertEqual(bump.check(self.repo), [])
+
+    def test_unreleased_vuota(self):
+        bump.bump(self.repo, "patch")
+        with self.assertRaises(SystemExit):
+            bump.bump(self.repo, "patch")
+
+    def test_controlla_vede_le_differenze(self):
+        (self.repo / "VERSION").write_text("0.4.2\n", encoding="utf-8")
+        errors = bump.check(self.repo)
+        self.assertIn("web/package.json: versione 0.4.1, in VERSION c'è 0.4.2", errors)
+        self.assertIn("In CHANGELOG.md manca la sezione ## [0.4.2]", errors)
+
+    def test_main_note(self):
+        cwd = os.getcwd()
+        os.chdir(self.repo)
+        try:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(bump.main(["bump.py", "note", "v0.4.1"]), 0)
+        finally:
+            os.chdir(cwd)
+        self.assertEqual(out.getvalue(), "### Fixed\n- Bug (#2)\n")
+
+
+if __name__ == "__main__":
+    unittest.main()
