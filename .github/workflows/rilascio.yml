@@ -26,7 +26,7 @@ jobs:
           fi
           python3 .github/standard/bump.py note "$versione" > note.md
           gh api "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" \
-            -f name="$tag" -F body=@note.md -F make_latest=true --jq .html_url >> "$GITHUB_STEP_SUMMARY"
+            -f name="$tag" -F body=@note.md -f make_latest=true --jq .html_url >> "$GITHUB_STEP_SUMMARY"
           if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$serie" >/dev/null 2>&1; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$serie" -f sha="$GITHUB_SHA" -F force=true >/dev/null
           else
