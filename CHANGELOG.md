@@ -4,6 +4,14 @@ Every version of the shared standard, newest first. Versions follow [semver](htt
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-02
+
+### New
+- **Dependabot**: the monthly groups bring only minor and patch updates (`update-types: [minor, patch]`); every major update comes in a pull request of its own, to try and migrate alone (#10).
+
+### Upgrade notes
+- In every repository add `update-types: [minor, patch]` to each group of `.github/dependabot.yml` (local file).
+
 ## [1.1.1] - 2026-11-30
 
 ### Fixed
