@@ -4,6 +4,14 @@ Every version of the shared standard, newest first. Versions follow [semver](htt
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-03
+
+### New
+- **Quarterly dependency review**: on the first day of every quarter the *Standard* workflow opens (or updates) the issue «Revisione delle dipendenze · YYYY Qn» with the major updates waiting, the runtimes close to the end of their support (endoflife.date) and the Dependabot pull requests to look at; nothing is opened when there is nothing to report. It can be run by hand too (#12).
+
+### Upgrade notes
+- `.github/workflows/standard.yml` changes: the update pull request cannot bring it (the workflow token cannot change workflows), so apply the standard by hand with `python3 strumenti/standard.py applica <repo>`.
+
 ## [1.2.0] - 2026-12-02
 
 ### New
