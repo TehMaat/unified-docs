@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -19,6 +20,7 @@ HERE = Path(__file__).resolve().parent
 def load(name, path):
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # le dataclass lo cercano qui
     spec.loader.exec_module(module)
     return module
 
@@ -175,3 +177,62 @@ class LingueTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+revisione = load("revisione", HERE / "revisione.py")
+
+
+class RevisioneTest(unittest.TestCase):
+    """La revisione trimestrale (#12), con i registri finti: nessuna rete."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, name, text):
+        p = self.repo / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8")
+
+    def test_major_npm_e_pip(self):
+        self.write("web/package.json", json.dumps({"dependencies": {"react": "^18.2.0", "zod": "^3.1.0"}, "devDependencies": {"vite": "workspace:*"}}))
+        self.write("node_modules/x/package.json", json.dumps({"dependencies": {"ignorato": "1.0.0"}}))
+        self.write("backend/requirements.txt", "fastapi==0.110.0\ncryptography>=41.0\n# commento\n")
+        cache = {
+            "https://registry.npmjs.org/react": {"dist-tags": {"latest": "19.1.0"}},
+            "https://registry.npmjs.org/zod": {"dist-tags": {"latest": "4.0.0-beta.1"}, "versions": {"3.9.0": {}, "4.0.0-beta.1": {}}},
+            "https://pypi.org/pypi/fastapi/json": {"info": {"version": "0.115.0"}},
+            "https://pypi.org/pypi/cryptography/json": {"info": {"version": "44.0.0"}},
+        }
+        found = {(m.nome, m.ultima) for m in revisione.majors(self.repo, cache)}
+        # react 18 → 19 e cryptography 41 → 44 sì; zod (solo una beta della 4), fastapi (0.x) no
+        self.assertEqual(found, {("react", "19.1.0"), ("cryptography", "44.0.0")})
+
+    def test_runtime_vicini_alla_fine(self):
+        self.write("Dockerfile", "FROM node:20-alpine3.19 AS build\nFROM python:3.13-slim\n")
+        self.write(".github/workflows/ci.yml", "      - uses: actions/setup-go@v5\n        with:\n          go-version: '1.24'\n")
+        oggi = datetime.date(2026, 12, 3)
+        cache = {
+            "https://endoflife.date/api/nodejs.json": [{"cycle": "26", "eol": "2029-04-30"}, {"cycle": "20", "eol": "2026-04-30"}],
+            "https://endoflife.date/api/alpine.json": [{"cycle": "3.24", "eol": "2028-05-01"}, {"cycle": "3.19", "eol": "2025-11-01"}],
+            "https://endoflife.date/api/python.json": [{"cycle": "3.14", "eol": "2030-10-31"}, {"cycle": "3.13", "eol": "2029-10-31"}],
+            "https://endoflife.date/api/go.json": [{"cycle": "1.26", "eol": False}, {"cycle": "1.24", "eol": "2027-02-11"}],
+        }
+        found = {(r.prodotto, r.ciclo) for r in revisione.runtimes(self.repo, cache, oggi)}
+        # Node 20 e Alpine 3.19 già finiti, Go 1.24 entro 6 mesi; Python 3.13 no
+        self.assertEqual(found, {("nodejs", "20"), ("alpine", "3.19"), ("go", "1.24")})
+
+    def test_major_dal_titolo_e_trimestre(self):
+        self.assertTrue(revisione.is_major_bump("Bump next from 14.2.35 to 16.4.6 in /frontend"))
+        self.assertFalse(revisione.is_major_bump("Bump alpine from 3.22 to 3.24 in the docker group"))
+        self.assertFalse(revisione.is_major_bump("Bump the npm group with 18 updates"))
+        self.assertEqual(revisione.trimestre(datetime.date(2027, 4, 1)), "2027 T2")
+
+    def test_niente_da_segnalare(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), unittest.mock.patch.object(revisione, "majors", return_value=[]), unittest.mock.patch.object(revisione, "runtimes", return_value=[]):
+            self.assertEqual(revisione.main([str(self.repo), "--issue"]), 0)
+        self.assertIn("Niente da segnalare", out.getvalue())

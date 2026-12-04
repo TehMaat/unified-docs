@@ -1,0 +1,33 @@
+# Revisione delle dipendenze ogni 3 mesi (#12): apre o aggiorna nel repo la issue
+# «Revisione delle dipendenze · AAAA Tn» con le major in attesa, i runtime vicini alla fine
+# del supporto e le PR di Dependabot da guardare. Se non c'è niente, non apre niente.
+name: Revisione delle dipendenze
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+  checks: read
+
+jobs:
+  revisione:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: repo
+      - uses: actions/checkout@v5
+        with:
+          repository: TehMaat/unified-docs
+          ref: v1
+          path: _standard
+          sparse-checkout: strumenti
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 _standard/strumenti/revisione.py repo --issue | tee -a "$GITHUB_STEP_SUMMARY"
